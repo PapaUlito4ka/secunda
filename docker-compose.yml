@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15
+    env_file:
+      - .env.example
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "54321:5432"
+    restart: always
+
+  migrator:
+    build: .
+    image: app
+    env_file:
+      - .env.example
+    depends_on:
+      - db
+    command: ["uv", "run", "alembic", "upgrade", "head"]
+
+  tester:
+    image: app
+    env_file:
+      - .env.example
+    depends_on:
+      - db
+    command: [ "uv", "run", "python", "-m", "pytest", "tests/" ]
+
+  web:
+    image: app
+    command: ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.example
+    depends_on:
+      - migrator
+      - tester
+    restart: always
+
+volumes:
+  postgres_data:
